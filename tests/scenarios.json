@@ -1,0 +1,289 @@
+[
+  {
+    "name": "submit-document-accepted",
+    "operation": "documents.submit",
+    "input": { "content": "<a/>", "contentType": "application/xml", "templateId": "11111111-1111-1111-1111-111111111111", "idempotencyKey": "erp-1" },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/documents", "query": { "templateId": "11111111-1111-1111-1111-111111111111" },
+        "headers": { "authorization": "Bearer sxk_test", "content-type": "application/xml", "idempotency-key": "erp-1", "user-agent": "*" }, "bodyText": "<a/>" },
+      "response": { "status": 202, "headers": { "content-type": "application/json" }, "body": { "jobId": "22222222-2222-2222-2222-222222222222", "status": 2, "warnings": [] } }
+    }],
+    "result": { "jobId": "22222222-2222-2222-2222-222222222222", "status": 2, "warnings": [] }
+  },
+  {
+    "name": "submit-document-generates-an-idempotency-key-when-none-is-given",
+    "operation": "documents.submit",
+    "input": { "content": "{\"a\":1}", "contentType": "application/json" },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/documents", "query": {}, "headers": { "content-type": "application/json", "idempotency-key": "*" }, "bodyText": "{\"a\":1}" },
+      "response": { "status": 202, "headers": { "content-type": "application/json" }, "body": { "jobId": "22222222-2222-2222-2222-222222222222", "status": 2, "warnings": ["w"] } }
+    }],
+    "result": { "warnings": ["w"] }
+  },
+  {
+    "name": "submit-document-rejected",
+    "operation": "documents.submit",
+    "input": { "content": "texto", "contentType": "application/xml" },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/documents", "query": {}, "headers": {}, "bodyText": "texto" },
+      "response": { "status": 422, "headers": { "content-type": "application/problem+json" },
+        "body": { "status": 422, "title": "El contenido no es XML ni JSON", "detail": "línea 1", "code": "SX-INPUT-001", "stage": "validation", "retryable": false, "jobId": "33333333-3333-3333-3333-333333333333" } }
+    }],
+    "error": { "code": "SX-INPUT-001", "status": 422, "retryable": false, "stage": "validation", "jobId": "33333333-3333-3333-3333-333333333333" }
+  },
+  {
+    "name": "retries-429-respecting-retry-after",
+    "operation": "usage.get",
+    "input": {},
+    "exchanges": [
+      { "request": { "method": "GET", "path": "/api/v1/usage", "query": {}, "headers": { "authorization": "Bearer sxk_test" } },
+        "response": { "status": 429, "headers": { "content-type": "application/problem+json", "retry-after": "0" },
+          "body": { "status": 429, "title": "Límite", "code": "SX-QUOTA-002", "stage": "quota", "retryable": true } } },
+      { "request": { "method": "GET", "path": "/api/v1/usage", "query": {}, "headers": { "authorization": "Bearer sxk_test" } },
+        "response": { "status": 200, "headers": { "content-type": "application/json" },
+          "body": { "plan": "Inicial", "monthlyDocuments": 100, "used": 7, "periodStart": "2026-11-01", "periodEnd": "2026-11-30",
+            "month": { "rendered": 7, "unmatched": 1, "outputs": 9, "rejected": 2, "failed": 3 } } } }
+    ],
+    "result": { "plan": "Inicial", "monthlyDocuments": 100, "used": 7, "month": { "failed": 3 } }
+  },
+  {
+    "name": "does-not-retry-a-401",
+    "operation": "usage.get",
+    "input": {},
+    "exchanges": [{
+      "request": { "method": "GET", "path": "/api/v1/usage", "query": {}, "headers": {} },
+      "response": { "status": 401, "headers": { "content-type": "application/problem+json" },
+        "body": { "status": 401, "title": "Token ausente, inválido o vencido", "code": "SX-AUTH-001", "stage": "authorization", "retryable": false } }
+    }],
+    "error": { "code": "SX-AUTH-001", "status": 401, "retryable": false }
+  },
+  {
+    "name": "gives-up-after-the-configured-retries",
+    "operation": "usage.get",
+    "input": {},
+    "client": { "maxRetries": 1 },
+    "exchanges": [
+      { "request": { "method": "GET", "path": "/api/v1/usage", "query": {}, "headers": {} },
+        "response": { "status": 503, "headers": { "content-type": "text/plain" }, "bodyText": "no disponible" } },
+      { "request": { "method": "GET", "path": "/api/v1/usage", "query": {}, "headers": {} },
+        "response": { "status": 503, "headers": { "content-type": "text/plain" }, "bodyText": "no disponible" } }
+    ],
+    "error": { "status": 503 }
+  },
+  {
+    "name": "render-returns-the-file",
+    "operation": "render",
+    "input": { "content": "<a/>", "contentType": "application/xml", "format": "pdf", "templateId": "11111111-1111-1111-1111-111111111111" },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/render", "query": { "format": "pdf", "templateId": "11111111-1111-1111-1111-111111111111" },
+        "headers": { "content-type": "application/xml", "idempotency-key": "*" }, "bodyText": "<a/>" },
+      "response": { "status": 200, "headers": { "content-type": "application/pdf", "x-sigixo-job-id": "22222222-2222-2222-2222-222222222222" }, "bodyBase64": "JVBERi0xLjc=" }
+    }],
+    "result": { "jobId": "22222222-2222-2222-2222-222222222222", "contentType": "application/pdf", "contentBase64": "JVBERi0xLjc=" }
+  },
+  {
+    "name": "render-timeout-carries-the-job",
+    "operation": "render",
+    "input": { "content": "<a/>", "contentType": "application/xml" },
+    "client": { "maxRetries": 0 },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/render", "query": {}, "headers": {}, "bodyText": "<a/>" },
+      "response": { "status": 408, "headers": { "content-type": "application/problem+json", "retry-after": "5" },
+        "body": { "status": 408, "title": "No terminó a tiempo", "code": "SX-JOB-008", "stage": "rendering", "retryable": true, "jobId": "44444444-4444-4444-4444-444444444444" } }
+    }],
+    "error": { "code": "SX-JOB-008", "status": 408, "retryable": true, "jobId": "44444444-4444-4444-4444-444444444444" }
+  },
+  {
+    "name": "render-an-on-demand-rule",
+    "operation": "render",
+    "input": { "content": "<a/>", "contentType": "application/xml", "ruleId": "66666666-6666-6666-6666-666666666666" },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/render", "query": { "ruleId": "66666666-6666-6666-6666-666666666666" },
+        "headers": { "content-type": "application/xml", "idempotency-key": "*" }, "bodyText": "<a/>" },
+      "response": { "status": 200, "headers": { "content-type": "application/pdf", "x-sigixo-job-id": "22222222-2222-2222-2222-222222222222" }, "bodyBase64": "JVBERi0xLjc=" }
+    }],
+    "result": { "jobId": "22222222-2222-2222-2222-222222222222", "contentType": "application/pdf", "contentBase64": "JVBERi0xLjc=" }
+  },
+  {
+    "name": "list-on-demand-rules",
+    "operation": "render.rules",
+    "input": {},
+    "exchanges": [{
+      "request": { "method": "GET", "path": "/api/v1/render/rules", "query": {}, "headers": {} },
+      "response": { "status": 200, "headers": { "content-type": "application/json" },
+        "body": [ { "ruleId": "66666666-6666-6666-6666-666666666666", "name": "Factura", "format": "pdf" } ] }
+    }],
+    "result": [ { "ruleId": "66666666-6666-6666-6666-666666666666", "name": "Factura", "format": "pdf" } ]
+  },
+  {
+    "name": "get-job",
+    "operation": "jobs.get",
+    "input": { "jobId": "22222222-2222-2222-2222-222222222222" },
+    "exchanges": [{
+      "request": { "method": "GET", "path": "/api/v1/jobs/22222222-2222-2222-2222-222222222222", "query": {}, "headers": { "authorization": "Bearer sxk_test" } },
+      "response": { "status": 200, "headers": { "content-type": "application/json" },
+        "body": { "id": "22222222-2222-2222-2222-222222222222", "status": 3, "channel": "api", "outputCount": 1, "errorCode": null, "warnings": [], "deliveryResults": [], "createdAt": "2026-11-02T10:00:00Z", "updatedAt": "2026-11-02T10:00:05Z" } }
+    }],
+    "result": { "id": "22222222-2222-2222-2222-222222222222", "status": 3, "channel": "api", "outputCount": 1 }
+  },
+  {
+    "name": "get-job-not-found",
+    "operation": "jobs.get",
+    "input": { "jobId": "22222222-2222-2222-2222-222222222222" },
+    "exchanges": [{
+      "request": { "method": "GET", "path": "/api/v1/jobs/22222222-2222-2222-2222-222222222222", "query": {}, "headers": {} },
+      "response": { "status": 404, "headers": { "content-type": "application/problem+json" },
+        "body": { "status": 404, "title": "El trabajo no existe", "code": "SX-JOB-001", "stage": "configuration", "retryable": false } }
+    }],
+    "error": { "code": "SX-JOB-001", "status": 404 }
+  },
+  {
+    "name": "list-jobs",
+    "operation": "jobs.list",
+    "input": { "status": "1,4", "limit": 2, "cursor": "abc" },
+    "exchanges": [{
+      "request": { "method": "GET", "path": "/api/v1/jobs", "query": { "status": "1,4", "limit": "2", "cursor": "abc" }, "headers": {} },
+      "response": { "status": 200, "headers": { "content-type": "application/json" },
+        "body": { "items": [ { "id": "22222222-2222-2222-2222-222222222222", "status": 4, "channel": "api" } ], "next": "def" } }
+    }],
+    "result": { "items": [ { "id": "22222222-2222-2222-2222-222222222222", "status": 4 } ], "next": "def" }
+  },
+  {
+    "name": "list-jobs-ascending",
+    "operation": "jobs.list",
+    "input": { "order": "asc" },
+    "exchanges": [{
+      "request": { "method": "GET", "path": "/api/v1/jobs", "query": { "order": "asc" }, "headers": {} },
+      "response": { "status": 200, "headers": { "content-type": "application/json" },
+        "body": { "items": [], "next": null } }
+    }],
+    "result": { "items": [], "next": null }
+  },
+  {
+    "name": "job-result",
+    "operation": "jobs.result",
+    "input": { "jobId": "22222222-2222-2222-2222-222222222222" },
+    "exchanges": [{
+      "request": { "method": "GET", "path": "/api/v1/jobs/22222222-2222-2222-2222-222222222222/result", "query": {}, "headers": {} },
+      "response": { "status": 200, "headers": { "content-type": "application/json" },
+        "body": { "status": 3, "outputs": [ { "ruleId": "55555555-5555-5555-5555-555555555555", "index": 0, "format": "pdf", "length": 8, "pages": 1, "response": true,
+          "href": "/api/v1/jobs/22222222-2222-2222-2222-222222222222/result/55555555-5555-5555-5555-555555555555/0" } ] } }
+    }],
+    "result": { "status": 3, "outputs": [ { "ruleId": "55555555-5555-5555-5555-555555555555", "index": 0, "format": "pdf", "length": 8, "response": true } ] }
+  },
+  {
+    "name": "job-download-streams-the-output",
+    "operation": "jobs.download",
+    "input": { "jobId": "22222222-2222-2222-2222-222222222222", "ruleId": "55555555-5555-5555-5555-555555555555", "index": 0 },
+    "exchanges": [{
+      "request": { "method": "GET", "path": "/api/v1/jobs/22222222-2222-2222-2222-222222222222/result/55555555-5555-5555-5555-555555555555/0", "query": {}, "headers": { "authorization": "Bearer sxk_test" } },
+      "response": { "status": 200, "headers": { "content-type": "application/pdf" }, "bodyBase64": "JVBERi0xLjc=" }
+    }],
+    "result": { "contentType": "application/pdf", "contentBase64": "JVBERi0xLjc=" }
+  },
+  {
+    "name": "list-templates",
+    "operation": "templates.list",
+    "input": { "page": 2, "pageSize": 10, "q": "factura" },
+    "exchanges": [{
+      "request": { "method": "GET", "path": "/api/v1/templates", "query": { "page": "2", "pageSize": "10", "q": "factura" }, "headers": {} },
+      "response": { "status": 200, "headers": { "content-type": "application/json" }, "body": { "items": [ { "id": "11111111-1111-1111-1111-111111111111", "name": "Factura" } ], "total": 11, "page": 2, "pageSize": 10 } }
+    }],
+    "result": { "items": [ { "id": "11111111-1111-1111-1111-111111111111", "name": "Factura" } ], "total": 11 }
+  },
+  {
+    "name": "template-versions",
+    "operation": "templates.versions",
+    "input": { "templateId": "11111111-1111-1111-1111-111111111111" },
+    "exchanges": [{
+      "request": { "method": "GET", "path": "/api/v1/templates/11111111-1111-1111-1111-111111111111/versions", "query": {}, "headers": {} },
+      "response": { "status": 200, "headers": { "content-type": "application/json" }, "body": [ { "version": 1 }, { "version": 2 } ] }
+    }],
+    "result": [ { "version": 1 }, { "version": 2 } ]
+  },
+  {
+    "name": "create-batch-from-a-zip",
+    "operation": "batches.create",
+    "input": { "kind": "zip", "contentBase64": "UEsDBAo=" },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/batches", "query": {}, "headers": { "content-type": "application/zip" }, "bodyBase64": "UEsDBAo=" },
+      "response": { "status": 202, "headers": { "content-type": "application/json" }, "body": { "batchId": "66666666-6666-6666-6666-666666666666", "status": "processing", "total": 5 } }
+    }],
+    "result": { "total": 5 }
+  },
+  {
+    "name": "batch-too-large-for-the-plan",
+    "operation": "batches.create",
+    "input": { "kind": "zip", "contentBase64": "UEsDBAo=" },
+    "client": { "maxRetries": 0 },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/batches", "query": {}, "headers": {} },
+      "response": { "status": 413, "headers": { "content-type": "application/problem+json" },
+        "body": { "status": 413, "title": "El lote supera la cantidad de documentos que permite el plan", "code": "SX-QUOTA-004", "stage": "quota", "retryable": false } }
+    }],
+    "error": { "code": "SX-QUOTA-004", "status": 413 }
+  },
+  {
+    "name": "get-batch",
+    "operation": "batches.get",
+    "input": { "batchId": "66666666-6666-6666-6666-666666666666" },
+    "exchanges": [{
+      "request": { "method": "GET", "path": "/api/v1/batches/66666666-6666-6666-6666-666666666666", "query": {}, "headers": {} },
+      "response": { "status": 200, "headers": { "content-type": "application/json" },
+        "body": { "id": "66666666-6666-6666-6666-666666666666", "status": "completedWithErrors", "total": 10, "succeeded": 9, "failed": 1, "pending": 0,
+          "createdAt": "2026-11-02T10:00:00Z", "updatedAt": "2026-11-02T10:01:00Z" } }
+    }],
+    "result": { "status": "completedWithErrors", "total": 10, "succeeded": 9, "failed": 1 }
+  },
+  {
+    "name": "list-failed-batch-items",
+    "operation": "batches.items",
+    "input": { "batchId": "66666666-6666-6666-6666-666666666666", "status": "failed", "limit": 50 },
+    "exchanges": [{
+      "request": { "method": "GET", "path": "/api/v1/batches/66666666-6666-6666-6666-666666666666/items", "query": { "status": "failed", "limit": "50" }, "headers": {} },
+      "response": { "status": 200, "headers": { "content-type": "application/json" },
+        "body": { "items": [ { "index": 3, "jobId": "22222222-2222-2222-2222-222222222222", "status": "failed", "errorCode": "SX-RENDER-001", "errorDetail": "expresión" } ], "next": null } }
+    }],
+    "result": { "items": [ { "index": 3, "status": "failed", "errorCode": "SX-RENDER-001" } ], "next": null }
+  },
+  {
+    "name": "retry-the-failed-items",
+    "operation": "batches.retry",
+    "input": { "batchId": "66666666-6666-6666-6666-666666666666" },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/batches/66666666-6666-6666-6666-666666666666/retry", "query": {}, "headers": {} },
+      "response": { "status": 202, "headers": { "content-type": "application/json" }, "body": { "retried": 3 } }
+    }],
+    "result": { "retried": 3 }
+  },
+  {
+    "name": "webhook-signature-is-valid",
+    "operation": "webhooks.verify",
+    "input": { "secret": "whsec_test", "body": "{\"id\":\"e1\",\"type\":\"job.completed\"}", "signatureHeader": "t=1700000000,v1=@computed", "now": 1700000100, "toleranceSeconds": 300 },
+    "result": { "valid": true }
+  },
+  {
+    "name": "webhook-signature-with-a-wrong-secret",
+    "operation": "webhooks.verify",
+    "input": { "secret": "whsec_test", "body": "{\"id\":\"e1\",\"type\":\"job.completed\"}", "signatureHeader": "t=1700000000,v1=@computed:otro", "now": 1700000100, "toleranceSeconds": 300 },
+    "result": { "valid": false }
+  },
+  {
+    "name": "webhook-signature-too-old",
+    "operation": "webhooks.verify",
+    "input": { "secret": "whsec_test", "body": "{\"id\":\"e1\",\"type\":\"job.completed\"}", "signatureHeader": "t=1700000000,v1=@computed", "now": 1700001000, "toleranceSeconds": 300 },
+    "result": { "valid": false }
+  },
+  {
+    "name": "webhook-signature-malformed",
+    "operation": "webhooks.verify",
+    "input": { "secret": "whsec_test", "body": "{}", "signatureHeader": "basura", "now": 1700000100, "toleranceSeconds": 300 },
+    "result": { "valid": false }
+  },
+  {
+    "name": "webhook-signature-with-an-empty-secret",
+    "operation": "webhooks.verify",
+    "input": { "secret": "", "body": "{}", "signatureHeader": "t=1700000000,v1=@computed", "now": 1700000100, "toleranceSeconds": 300 },
+    "result": { "valid": false }
+  }
+]
