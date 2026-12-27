@@ -8,6 +8,7 @@ use Sigixo\Client\Client;
 use Sigixo\Client\FileResult;
 use Sigixo\Client\SigixoApiException;
 use Sigixo\Client\RenderResult;
+use Sigixo\Client\TabularOptions;
 use Sigixo\Client\WebhookSignature;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -24,14 +25,93 @@ final class ContractTest extends TestCase
      */
     public static function scenarios(): iterable
     {
-        // En el repositorio público de Packagist los escenarios van junto a la prueba; en el monorepo, en sdks/contract-tests.
-        $path = is_file(__DIR__ . '/scenarios.json')
-            ? __DIR__ . '/scenarios.json'
-            : __DIR__ . '/../../contract-tests/scenarios.json';
-        $json = file_get_contents($path);
-        foreach (json_decode((string) $json, true, 512, JSON_THROW_ON_ERROR) as $scenario) {
+        foreach (self::shared('scenarios.json') as $scenario) {
             yield $scenario['name'] => [$scenario];
         }
+    }
+
+    /**
+     * Ejecuta seguidos los ejemplos del README, salvo el de webhooks, que necesita un servidor web.
+     */
+    public function testReadmeExamplesWork(): void
+    {
+        $guide = self::shared('readme.json');
+        $readme = str_replace("\r\n", "\n", (string) file_get_contents(__DIR__ . '/../README.md'));
+        [$english, $spanish] = array_map(static function (string $half): array {
+            preg_match_all('/```php\n(.*?)```/s', $half, $blocks);
+
+            return $blocks[1];
+        }, explode("\n## Español\n", $readme));
+        $withoutComments = static fn (array $blocks): string => (string) preg_replace('/^\/\/.*\n/m', '', implode('', $blocks));
+        $this->assertSame($withoutComments($english), $withoutComments($spanish));
+
+        $fake = new FakeHttpClient($this->steps($guide['exchanges']));
+        $code = implode("\n", array_filter($english, static fn (string $block): bool => !str_contains($block, 'WebhookSignature')));
+        $code = str_replace("getenv('SIGIXO_TOKEN')", "'sxk_test', httpClient: \$fake", $code, $replaced);
+        $this->assertSame(1, $replaced);
+
+        $folder = sys_get_temp_dir() . '/sigixo-readme-' . bin2hex(random_bytes(6));
+        $previous = (string) getcwd();
+        mkdir($folder . '/vendor', recursive: true);
+        chdir($folder);
+        try {
+            foreach ($guide['files'] + ['vendor/autoload.php' => '', 'app.php' => $code] as $name => $content) {
+                file_put_contents($name, $content);
+            }
+            ob_start();
+            try {
+                (static function () use ($fake): void {
+                    require getcwd() . '/app.php';
+                })();
+            } finally {
+                $output = (string) ob_get_clean();
+            }
+            $this->assertSame(implode("\n", $guide['output']), trim($output));
+            $this->assertSame(0, $fake->remaining(), 'Quedaron intercambios sin consumir.');
+            foreach ($guide['created'] as $name) {
+                $this->assertFileExists($name);
+            }
+        } finally {
+            foreach (array_merge(glob('vendor/*') ?: [], array_filter(glob('*') ?: [], 'is_file')) as $file) {
+                unlink($file);
+            }
+            chdir($previous);
+            rmdir($folder . '/vendor');
+            rmdir($folder);
+        }
+    }
+
+    /**
+     * Lee un archivo común: en el repositorio público de Packagist va junto a la prueba; en el monorepo, en sdks/contract-tests.
+     *
+     * @return array<mixed>
+     */
+    private static function shared(string $name): array
+    {
+        $path = is_file(__DIR__ . '/' . $name) ? __DIR__ . '/' . $name : __DIR__ . '/../../contract-tests/' . $name;
+
+        return json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $exchanges
+     *
+     * @return list<array{0: Response, 1: callable(RequestInterface): void}>
+     */
+    private function steps(array $exchanges): array
+    {
+        $steps = [];
+        foreach ($exchanges as $exchange) {
+            $expected = $exchange['request'];
+            $steps[] = [
+                $this->buildResponse($exchange['response']),
+                function (RequestInterface $request) use ($expected): void {
+                    $this->assertRequest($expected, $request);
+                },
+            ];
+        }
+
+        return $steps;
     }
 
     /**
@@ -55,17 +135,7 @@ final class ContractTest extends TestCase
             return;
         }
 
-        $steps = [];
-        foreach ($scenario['exchanges'] as $exchange) {
-            $expected = $exchange['request'];
-            $steps[] = [
-                $this->buildResponse($exchange['response']),
-                function (RequestInterface $request) use ($expected): void {
-                    $this->assertRequest($expected, $request);
-                },
-            ];
-        }
-        $fake = new FakeHttpClient($steps);
+        $fake = new FakeHttpClient($this->steps($scenario['exchanges']));
 
         $options = $scenario['client'] ?? [];
         $client = new Client(
@@ -97,12 +167,15 @@ final class ContractTest extends TestCase
     {
         $content = isset($input['contentBase64']) ? base64_decode($input['contentBase64'], true) : ($input['content'] ?? null);
 
+        $tabular = isset($input['tabular']) ? new TabularOptions(...$input['tabular']) : null;
+
         return match ($operation) {
             'documents.submit' => $client->documents()->submit(
                 $content,
                 $input['contentType'],
                 $input['templateId'] ?? null,
                 $input['idempotencyKey'] ?? null,
+                $tabular,
             ),
             'render' => $this->describeFile($client->render(
                 $content,
@@ -110,6 +183,7 @@ final class ContractTest extends TestCase
                 $input['format'] ?? null,
                 $input['templateId'] ?? null,
                 ruleId: $input['ruleId'] ?? null,
+                tabular: $tabular,
             )),
             'render.rules' => $client->renderRules(),
             'jobs.get' => $client->jobs()->get($input['jobId']),
@@ -128,6 +202,8 @@ final class ContractTest extends TestCase
                 $input['kind'],
                 $content,
                 $input['templateId'] ?? null,
+                groupBy: $input['groupBy'] ?? null,
+                tabular: $tabular,
             ),
             'batches.get' => $client->batches()->get($input['batchId']),
             'batches.items' => $client->batches()->items(
@@ -236,6 +312,7 @@ final class ContractTest extends TestCase
             'code' => $error->errorCode,
             'status' => $error->statusCode,
             'retryable' => $error->retryable,
+            'path' => $error->path,
             'stage' => $error->stage,
             'jobId' => $error->jobId,
             'batchId' => $error->batchId,

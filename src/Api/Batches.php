@@ -7,6 +7,7 @@ namespace Sigixo\Client\Api;
 use Sigixo\Client\FileResult;
 use Sigixo\Client\SigixoApiException;
 use Sigixo\Client\Http;
+use Sigixo\Client\TabularOptions;
 use GuzzleHttp\Psr7\MultipartStream;
 use GuzzleHttp\Psr7\Utils;
 use Psr\Http\Message\StreamInterface;
@@ -18,6 +19,8 @@ final class Batches
 {
     private const CONTENT_TYPES = [
         'zip' => 'application/zip',
+        'csv' => 'text/csv',
+        'dbf' => 'application/vnd.dbf',
     ];
 
     /**
@@ -30,16 +33,18 @@ final class Batches
     /**
      * Crea un lote.
      *
-     * @param string                                                                          $kind           `zip` o `files` (multipart).
+     * @param string                                                                          $kind           `zip`, `csv`, `dbf` o `files` (multipart).
      * @param string|StreamInterface|null                                                     $content        Cuerpo del lote; no se usa con `files`.
      * @param string|null                                                                     $templateId     Plantilla a usar.
      * @param string|null                                                                     $idempotencyKey Clave de idempotencia; si falta se genera una.
      * @param list<array{filename: string, content: string|resource|StreamInterface}>|null    $files          Archivos XML o JSON para `kind = files`.
+     * @param string|null                                                                     $groupBy        Columna que separa los documentos de un CSV o una tabla DBF: sale uno por cada valor distinto. Obligatoria con esos formatos.
+     * @param TabularOptions|null                                                             $tabular        Cómo se lee el CSV o la tabla DBF.
      *
      * @return array<string, mixed> `batchId`, `status` y `total`.
      *
      * @throws \InvalidArgumentException Si el tipo es desconocido o falta el contenido o los archivos.
-     * @throws SigixoApiException        Si la API rechaza el lote (por ejemplo, 413 `SX-QUOTA-004`).
+     * @throws SigixoApiException        Si la API rechaza el lote (por ejemplo, 413 `SX-QUOTA-004`, o 422 `SX-BATCH-004` si falta `$groupBy`).
      */
     public function create(
         string $kind,
@@ -47,6 +52,8 @@ final class Batches
         ?string $templateId = null,
         ?string $idempotencyKey = null,
         ?array $files = null,
+        ?string $groupBy = null,
+        ?TabularOptions $tabular = null,
     ): array {
         $headers = ['Idempotency-Key' => $idempotencyKey ?? Http::newIdempotencyKey()];
 
@@ -74,7 +81,7 @@ final class Batches
         return $this->http->json(
             'POST',
             '/api/v1/batches',
-            ['templateId' => $templateId],
+            ['templateId' => $templateId, 'groupBy' => $groupBy] + ($tabular?->toQuery() ?? []),
             $headers,
             $body,
         );

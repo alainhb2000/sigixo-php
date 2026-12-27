@@ -32,6 +32,30 @@
     "error": { "code": "SX-INPUT-001", "status": 422, "retryable": false, "stage": "validation", "jobId": "33333333-3333-3333-3333-333333333333" }
   },
   {
+    "name": "submit-a-csv-with-its-options",
+    "operation": "documents.submit",
+    "input": { "content": "Ana;1.100,00\n", "contentType": "text/csv; charset=utf-8", "templateId": "11111111-1111-1111-1111-111111111111",
+      "tabular": { "rowName": "renglón", "encoding": "utf-8", "csvSeparator": ";", "csvHeaders": false, "csvNumbers": "col2,col3", "csvDecimal": "comma" } },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/documents", "query": { "templateId": "11111111-1111-1111-1111-111111111111",
+          "rowName": "renglón", "encoding": "utf-8", "csvSeparator": ";", "csvHeaders": "false", "csvNumbers": "col2,col3", "csvDecimal": "comma" },
+        "headers": { "content-type": "text/csv; charset=utf-8", "idempotency-key": "*" }, "bodyText": "Ana;1.100,00\n" },
+      "response": { "status": 202, "headers": { "content-type": "application/json" }, "body": { "jobId": "22222222-2222-2222-2222-222222222222", "status": 2, "warnings": [] } }
+    }],
+    "result": { "jobId": "22222222-2222-2222-2222-222222222222", "status": 2 }
+  },
+  {
+    "name": "submit-a-csv-with-an-invalid-option",
+    "operation": "documents.submit",
+    "input": { "content": "a;b\n1;2\n", "contentType": "text/csv", "tabular": { "csvSeparator": ";;" } },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/documents", "query": { "csvSeparator": ";;" }, "headers": { "content-type": "text/csv" } },
+      "response": { "status": 400, "headers": { "content-type": "application/problem+json" },
+        "body": { "status": 400, "title": "Las opciones de entrada no son válidas", "code": "SX-INPUT-010", "stage": "validation", "retryable": false, "path": "csvSeparator" } }
+    }],
+    "error": { "code": "SX-INPUT-010", "status": 400, "retryable": false, "stage": "validation", "path": "csvSeparator" }
+  },
+  {
     "name": "retries-429-respecting-retry-after",
     "operation": "usage.get",
     "input": {},
@@ -77,6 +101,17 @@
     "exchanges": [{
       "request": { "method": "POST", "path": "/api/v1/render", "query": { "format": "pdf", "templateId": "11111111-1111-1111-1111-111111111111" },
         "headers": { "content-type": "application/xml", "idempotency-key": "*" }, "bodyText": "<a/>" },
+      "response": { "status": 200, "headers": { "content-type": "application/pdf", "x-sigixo-job-id": "22222222-2222-2222-2222-222222222222" }, "bodyBase64": "JVBERi0xLjc=" }
+    }],
+    "result": { "jobId": "22222222-2222-2222-2222-222222222222", "contentType": "application/pdf", "contentBase64": "JVBERi0xLjc=" }
+  },
+  {
+    "name": "render-a-dbf",
+    "operation": "render",
+    "input": { "contentBase64": "A34MFAAAAAA=", "contentType": "application/vnd.dbf", "format": "pdf", "tabular": { "rowName": "ventas", "encoding": "850" } },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/render", "query": { "format": "pdf", "rowName": "ventas", "encoding": "850" },
+        "headers": { "content-type": "application/vnd.dbf", "idempotency-key": "*" }, "bodyBase64": "A34MFAAAAAA=" },
       "response": { "status": 200, "headers": { "content-type": "application/pdf", "x-sigixo-job-id": "22222222-2222-2222-2222-222222222222" }, "bodyBase64": "JVBERi0xLjc=" }
     }],
     "result": { "jobId": "22222222-2222-2222-2222-222222222222", "contentType": "application/pdf", "contentBase64": "JVBERi0xLjc=" }
@@ -210,6 +245,28 @@
       "response": { "status": 202, "headers": { "content-type": "application/json" }, "body": { "batchId": "66666666-6666-6666-6666-666666666666", "status": "processing", "total": 5 } }
     }],
     "result": { "total": 5 }
+  },
+  {
+    "name": "create-batch-from-a-csv",
+    "operation": "batches.create",
+    "input": { "kind": "csv", "content": "número\ttotal\nF-1\t10\nF-2\t20\n", "groupBy": "número", "tabular": { "csvSeparator": "tab", "csvHeaders": true } },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/batches", "query": { "groupBy": "número", "csvSeparator": "tab", "csvHeaders": "true" },
+        "headers": { "content-type": "text/csv", "idempotency-key": "*" }, "bodyText": "número\ttotal\nF-1\t10\nF-2\t20\n" },
+      "response": { "status": 202, "headers": { "content-type": "application/json" }, "body": { "batchId": "66666666-6666-6666-6666-666666666666", "status": "processing", "total": 2 } }
+    }],
+    "result": { "batchId": "66666666-6666-6666-6666-666666666666", "total": 2 }
+  },
+  {
+    "name": "create-batch-from-a-dbf",
+    "operation": "batches.create",
+    "input": { "kind": "dbf", "contentBase64": "A34MFAAAAAA=", "groupBy": "numero", "tabular": { "rowName": "ventas" } },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/batches", "query": { "groupBy": "numero", "rowName": "ventas" },
+        "headers": { "content-type": "application/vnd.dbf", "idempotency-key": "*" }, "bodyBase64": "A34MFAAAAAA=" },
+      "response": { "status": 202, "headers": { "content-type": "application/json" }, "body": { "batchId": "66666666-6666-6666-6666-666666666666", "status": "processing", "total": 2 } }
+    }],
+    "result": { "batchId": "66666666-6666-6666-6666-666666666666", "total": 2 }
   },
   {
     "name": "batch-too-large-for-the-plan",
