@@ -117,6 +117,17 @@
     "result": { "jobId": "22222222-2222-2222-2222-222222222222", "contentType": "application/pdf", "contentBase64": "JVBERi0xLjc=" }
   },
   {
+    "name": "render-an-xlsx",
+    "operation": "render",
+    "input": { "contentBase64": "UEsDBAo=", "contentType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "format": "pdf", "tabular": { "rowName": "ventas", "sheet": "Año 2026" } },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/render", "query": { "format": "pdf", "rowName": "ventas", "sheet": "Año 2026" },
+        "headers": { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "idempotency-key": "*" }, "bodyBase64": "UEsDBAo=" },
+      "response": { "status": 200, "headers": { "content-type": "application/pdf", "x-sigixo-job-id": "22222222-2222-2222-2222-222222222222" }, "bodyBase64": "JVBERi0xLjc=" }
+    }],
+    "result": { "jobId": "22222222-2222-2222-2222-222222222222", "contentType": "application/pdf", "contentBase64": "JVBERi0xLjc=" }
+  },
+  {
     "name": "render-timeout-carries-the-job",
     "operation": "render",
     "input": { "content": "<a/>", "contentType": "application/xml" },
@@ -264,6 +275,17 @@
     "exchanges": [{
       "request": { "method": "POST", "path": "/api/v1/batches", "query": { "groupBy": "numero", "rowName": "ventas" },
         "headers": { "content-type": "application/vnd.dbf", "idempotency-key": "*" }, "bodyBase64": "A34MFAAAAAA=" },
+      "response": { "status": 202, "headers": { "content-type": "application/json" }, "body": { "batchId": "66666666-6666-6666-6666-666666666666", "status": "processing", "total": 2 } }
+    }],
+    "result": { "batchId": "66666666-6666-6666-6666-666666666666", "total": 2 }
+  },
+  {
+    "name": "create-batch-from-an-xlsx",
+    "operation": "batches.create",
+    "input": { "kind": "xlsx", "contentBase64": "UEsDBAo=", "groupBy": "numero", "tabular": { "sheet": "2" } },
+    "exchanges": [{
+      "request": { "method": "POST", "path": "/api/v1/batches", "query": { "groupBy": "numero", "sheet": "2" },
+        "headers": { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "idempotency-key": "*" }, "bodyBase64": "UEsDBAo=" },
       "response": { "status": 202, "headers": { "content-type": "application/json" }, "body": { "batchId": "66666666-6666-6666-6666-666666666666", "status": "processing", "total": 2 } }
     }],
     "result": { "batchId": "66666666-6666-6666-6666-666666666666", "total": 2 }

@@ -24,11 +24,11 @@ final class Documents
     /**
      * Envía un documento; la generación ocurre en segundo plano.
      *
-     * @param string|StreamInterface $content        Documento XML o JSON, CSV, tabla DBF, o un `.p7m` o PDF que contiene el XML.
-     * @param string                 $contentType    `application/xml`, `text/xml`, `application/json`, `text/csv`, `application/vnd.dbf`, `application/pkcs7-mime` o `application/pdf`.
+     * @param string|StreamInterface $content        Documento XML o JSON, CSV, tabla DBF, planilla XLSX, o un `.p7m` o PDF que contiene el XML.
+     * @param string                 $contentType    `application/xml`, `text/xml`, `application/json`, `text/csv`, `application/vnd.dbf`, `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `application/pkcs7-mime` o `application/pdf`.
      * @param string|null            $templateId     Plantilla a usar; si falta, la elige el servicio.
      * @param string|null            $idempotencyKey Clave de idempotencia; si falta se genera una.
-     * @param TabularOptions|null    $tabular        Cómo se lee un CSV o una tabla DBF; con otro tipo la API lo rechaza (`SX-INPUT-010`).
+     * @param TabularOptions|null    $tabular        Cómo se lee un CSV, una tabla DBF o un XLSX; con otro tipo la API lo rechaza (`SX-INPUT-010`).
      *
      * @return array<string, mixed> `jobId`, `status` y `warnings`.
      *

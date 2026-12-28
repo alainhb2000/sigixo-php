@@ -21,6 +21,7 @@ final class Batches
         'zip' => 'application/zip',
         'csv' => 'text/csv',
         'dbf' => 'application/vnd.dbf',
+        'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     ];
 
     /**
@@ -33,13 +34,13 @@ final class Batches
     /**
      * Crea un lote.
      *
-     * @param string                                                                          $kind           `zip`, `csv`, `dbf` o `files` (multipart).
+     * @param string                                                                          $kind           `zip`, `csv`, `dbf`, `xlsx` o `files` (multipart).
      * @param string|StreamInterface|null                                                     $content        Cuerpo del lote; no se usa con `files`.
      * @param string|null                                                                     $templateId     Plantilla a usar.
      * @param string|null                                                                     $idempotencyKey Clave de idempotencia; si falta se genera una.
      * @param list<array{filename: string, content: string|resource|StreamInterface}>|null    $files          Archivos XML o JSON para `kind = files`.
-     * @param string|null                                                                     $groupBy        Columna que separa los documentos de un CSV o una tabla DBF: sale uno por cada valor distinto. Obligatoria con esos formatos.
-     * @param TabularOptions|null                                                             $tabular        Cómo se lee el CSV o la tabla DBF.
+     * @param string|null                                                                     $groupBy        Columna que separa los documentos de un CSV, una tabla DBF o un XLSX: sale uno por cada valor distinto. Obligatoria con esos formatos.
+     * @param TabularOptions|null                                                             $tabular        Cómo se lee el CSV, la tabla DBF o el XLSX.
      *
      * @return array<string, mixed> `batchId`, `status` y `total`.
      *

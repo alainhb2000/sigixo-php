@@ -121,7 +121,7 @@ $status = $sigixo->batches()->get($batch['batchId']);
 $sigixo->batches()->retryFailed($batch['batchId']);
 ```
 
-### CSV, DBF and other files
+### CSV, DBF, Excel and other files
 
 You always say what you are sending: the type is never guessed.
 
@@ -131,10 +131,11 @@ You always say what you are sending: the type is never guessed.
 | JSON | `application/json` |
 | CSV | `text/csv` |
 | DBF table | `application/vnd.dbf` |
+| Excel spreadsheet (`.xlsx`) | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` |
 | Signed XML (`.p7m`) | `application/pkcs7-mime` |
 | Factur-X or ZUGFeRD PDF | `application/pdf` |
 
-From a `.p7m` or a PDF, Sigixo takes the XML inside **without checking the signature**. A CSV or a DBF table becomes one document with all its rows, or one per value of a column:
+From a `.p7m` or a PDF, Sigixo takes the XML inside **without checking the signature**. A CSV, a DBF table or an Excel spreadsheet becomes one document with all its rows, or one per value of a column:
 
 ```php
 use Sigixo\Client\TabularOptions;
@@ -153,17 +154,26 @@ $sigixo->batches()->create(
     groupBy: 'number',
     tabular: new TabularOptions(encoding: '850'),
 );
+
+// The same with an Excel spreadsheet, from the sheet you choose
+$sigixo->batches()->create(
+    'xlsx',
+    file_get_contents('orders.xlsx'),
+    groupBy: 'number',
+    tabular: new TabularOptions(sheet: 'Orders'),
+);
 ```
 
 | Option | For | What it is | If you leave it out |
 |---|---|---|---|
-| `groupBy` | CSV and DBF | Column that separates the documents. Required in a batch, not allowed outside one | none |
-| `rowName` | CSV and DBF | Name of each row in the data | `item` |
+| `groupBy` | CSV, DBF and Excel | Column that separates the documents. Required in a batch, not allowed outside one | none |
+| `rowName` | CSV, DBF and Excel | Name of each row in the data | `item` |
 | `encoding` | CSV and DBF | How accents are written, such as `windows-1252` or `850` | from the file |
 | `csvSeparator` | CSV | One character, or `tab` | from the first line |
 | `csvHeaders` | CSV | Whether the first row has the column names | `true` |
 | `csvNumbers` | CSV | Columns with numbers, separated by commas | none |
 | `csvDecimal` | CSV | `comma` or `point` | `comma` if the separator is `;`, otherwise `point` |
+| `sheet` | Excel | Sheet to read, by name or by position from 1 | the first one |
 
 ### Webhooks
 
@@ -224,6 +234,7 @@ The most common ones:
 | `SX-INPUT-009` | 422 | The CSV has an invalid row | Look at the line and column in `detail` |
 | `SX-INPUT-010` | 400 | An option is not valid | `path` says which one |
 | `SX-INPUT-012` | 422 | The DBF table is not valid | Look at the record and column in `detail` |
+| `SX-INPUT-013` | 422 | The Excel spreadsheet is not valid | Look at the sheet and cell in `detail` |
 | `SX-JOB-008` | 408 | It did not finish within 25 seconds | The job goes on: wait for it with `jobId` |
 | `SX-JOB-009` | 400 | No rule produced that format | Check the rule and its format in the portal |
 
@@ -368,7 +379,7 @@ $status = $sigixo->batches()->get($batch['batchId']);
 $sigixo->batches()->retryFailed($batch['batchId']);
 ```
 
-### CSV, DBF y otros archivos
+### CSV, DBF, Excel y otros archivos
 
 Siempre indicas qué estás enviando: el tipo nunca se adivina.
 
@@ -378,10 +389,11 @@ Siempre indicas qué estás enviando: el tipo nunca se adivina.
 | JSON | `application/json` |
 | CSV | `text/csv` |
 | Tabla DBF | `application/vnd.dbf` |
+| Planilla de Excel (`.xlsx`) | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` |
 | XML firmado (`.p7m`) | `application/pkcs7-mime` |
 | PDF Factur-X o ZUGFeRD | `application/pdf` |
 
-De un `.p7m` o un PDF, Sigixo toma el XML de adentro **sin comprobar la firma**. Un CSV o una tabla DBF se convierte en un documento con todas sus filas, o en uno por cada valor de una columna:
+De un `.p7m` o un PDF, Sigixo toma el XML de adentro **sin comprobar la firma**. Un CSV, una tabla DBF o una planilla de Excel se convierte en un documento con todas sus filas, o en uno por cada valor de una columna:
 
 ```php
 use Sigixo\Client\TabularOptions;
@@ -400,17 +412,26 @@ $sigixo->batches()->create(
     groupBy: 'number',
     tabular: new TabularOptions(encoding: '850'),
 );
+
+// Lo mismo con una planilla de Excel, de la hoja que elijas
+$sigixo->batches()->create(
+    'xlsx',
+    file_get_contents('orders.xlsx'),
+    groupBy: 'number',
+    tabular: new TabularOptions(sheet: 'Orders'),
+);
 ```
 
 | Opción | Para | Qué es | Si no la indicas |
 |---|---|---|---|
-| `groupBy` | CSV y DBF | Columna que separa los documentos. Obligatoria en un lote y no admitida fuera de él | ninguna |
-| `rowName` | CSV y DBF | Nombre de cada fila en los datos | `item` |
+| `groupBy` | CSV, DBF y Excel | Columna que separa los documentos. Obligatoria en un lote y no admitida fuera de él | ninguna |
+| `rowName` | CSV, DBF y Excel | Nombre de cada fila en los datos | `item` |
 | `encoding` | CSV y DBF | Cómo están escritos los acentos, por ejemplo `windows-1252` u `850` | la del archivo |
 | `csvSeparator` | CSV | Un carácter, o `tab` | el de la primera línea |
 | `csvHeaders` | CSV | Si la primera fila trae los nombres de las columnas | `true` |
 | `csvNumbers` | CSV | Columnas con números, separadas por comas | ninguna |
 | `csvDecimal` | CSV | `comma` o `point` | `comma` si el separador es `;`; si no, `point` |
+| `sheet` | Excel | Hoja que se lee, por nombre o por posición desde 1 | la primera |
 
 ### Webhooks
 
@@ -471,6 +492,7 @@ Los más comunes:
 | `SX-INPUT-009` | 422 | El CSV tiene una fila no válida | Mira la línea y la columna en `detail` |
 | `SX-INPUT-010` | 400 | Una opción no es válida | `path` dice cuál |
 | `SX-INPUT-012` | 422 | La tabla DBF no es válida | Mira el registro y la columna en `detail` |
+| `SX-INPUT-013` | 422 | La planilla de Excel no es válida | Mira la hoja y la celda en `detail` |
 | `SX-JOB-008` | 408 | No terminó en 25 segundos | El trabajo sigue: espéralo con `jobId` |
 | `SX-JOB-009` | 400 | Ninguna regla generó ese formato | Revisa la regla y su formato en el portal |
 

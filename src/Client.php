@@ -54,7 +54,7 @@ final class Client
         ?ClientInterface $httpClient = null,
         ?RequestFactoryInterface $requestFactory = null,
         ?StreamFactoryInterface $streamFactory = null,
-        string $userAgent = 'sigixo-php/0.1.1',
+        string $userAgent = 'sigixo-php/0.1.2',
         ?callable $logger = null,
     ) {
         if ($baseUrl === '' || $token === '') {
@@ -126,8 +126,8 @@ final class Client
     /**
      * Genera un documento y espera el resultado en la misma respuesta.
      *
-     * @param string|StreamInterface $content        Documento XML o JSON, CSV, tabla DBF, o un `.p7m` o PDF que contiene el XML (hasta 2 MB).
-     * @param string                 $contentType    `application/xml`, `text/xml`, `application/json`, `text/csv`, `application/vnd.dbf`, `application/pkcs7-mime` o `application/pdf`.
+     * @param string|StreamInterface $content        Documento XML o JSON, CSV, tabla DBF, planilla XLSX, o un `.p7m` o PDF que contiene el XML (hasta 2 MB).
+     * @param string                 $contentType    `application/xml`, `text/xml`, `application/json`, `text/csv`, `application/vnd.dbf`, `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `application/pkcs7-mime` o `application/pdf`.
      * @param string|null            $format         `pdf`, `html`, `png`, `csv`, `xlsx` u `ods`. Sin formato, la API devuelve la salida de la
      *                                                regla cuyo origen es el token; si no hay, la única salida o, con varias, la PDF.
      * @param string|null            $templateId     Plantilla a usar; si falta, la elige el servicio.
@@ -136,7 +136,7 @@ final class Client
      *                                                ni guardar nada después de responder; `$format`, si se indica, tiene que ser el suyo,
      *                                                y `$idempotencyKey` se ignora. Con regla a pedido, un 408 es definitivo: la salida se
      *                                                descarta y hay que pedirla de nuevo.
-     * @param TabularOptions|null    $tabular        Cómo se lee un CSV o una tabla DBF; con otro tipo la API lo rechaza (`SX-INPUT-010`).
+     * @param TabularOptions|null    $tabular        Cómo se lee un CSV, una tabla DBF o un XLSX; con otro tipo la API lo rechaza (`SX-INPUT-010`).
      *
      * @return RenderResult Archivo generado y el identificador del trabajo.
      *

@@ -4,6 +4,10 @@
 
 ## English
 
+### 0.1.2 (2026-12-28)
+
+- Excel spreadsheets (`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`) when sending, generating and in batches (`'xlsx'`), with `sheet` in `TabularOptions` to choose the sheet.
+
 ### 0.1.1 (2026-12-27)
 
 - CSV files (`text/csv`) and DBF tables (`application/vnd.dbf`) when sending, generating and in batches, with their options in `TabularOptions` and, in batches, `groupBy`.
@@ -18,6 +22,10 @@
 - Guzzle by default, or any PSR-18 client.
 
 ## Español
+
+### 0.1.2 (2026-12-28)
+
+- Planillas de Excel (`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`) al enviar, al generar y en lotes (`'xlsx'`), con `sheet` en `TabularOptions` para elegir la hoja.
 
 ### 0.1.1 (2026-12-27)
 

@@ -3,7 +3,8 @@
     "document.xml": "<document/>",
     "documents.zip": "zip",
     "sales.csv": "date;total\n2026-01-05;1.100,00\n",
-    "orders.dbf": "dbf"
+    "orders.dbf": "dbf",
+    "orders.xlsx": "xlsx"
   },
   "output": [
     "document.pdf, 8 bytes, job 22222222-2222-2222-2222-222222222222",
@@ -227,6 +228,32 @@
           "idempotency-key": "*"
         },
         "bodyText": "dbf"
+      },
+      "response": {
+        "status": 202,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "batchId": "66666666-6666-6666-6666-666666666666",
+          "status": "processing",
+          "total": 2
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/batches",
+        "query": {
+          "groupBy": "number",
+          "sheet": "Orders"
+        },
+        "headers": {
+          "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "idempotency-key": "*"
+        },
+        "bodyText": "xlsx"
       },
       "response": {
         "status": 202,
